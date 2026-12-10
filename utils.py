@@ -186,10 +186,10 @@ def cb_collate(args, ltrim=0) -> tuple[dict[str, Any], dict[str, Any]]:
     # -- dict of results, initialised to no_update
     outputs = ctx.outputs_list
     if not outputs:
-        dr = {}
-    elif type(outputs) == dict:
+        dr = {}                   # Zero outputs
+    elif type(outputs) == dict:   # One Output (?)
         dr = {outputs["id"][ltrim:] + "." + cb_stripaddress(outputs["property"]):no_update}
-    else:  # It should be a list
+    else:  # ctx.outputs_list is a list
         dr = {r["id"][ltrim:] + "." + cb_stripaddress(r["property"]):no_update for r in outputs }
     return dp, dr
 # ----------------------------
