@@ -160,4 +160,4 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
             dr["root-english-text.value"] = submissing(dp["root-store-selected-word.data"]["fwd_englishword"], "<not known>")
             dr["root-text-notes.value"] = submissing(dp["root-store-selected-word.data"][f"fwd_notes"], "") 
 
-        return utils.cb_results(dr)
+        return utils.cb_results(dr, prefix=prefix)

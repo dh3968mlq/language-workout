@@ -109,7 +109,7 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
         if (dr["fw-modal.opened"] == False) and (dp["fw-store-context.data"]) == "vocablists":
             dr["vl-modal.opened"] = True
 
-        return utils.cb_results(dr)
+        return utils.cb_results(dr, prefix=prefix)
 
 # ----------------------------------------------------------------    
 # -- There appears no way to set the focus or select text using a normal callback

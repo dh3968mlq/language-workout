@@ -76,4 +76,4 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
             dr["vla-alert-listname-blank.hide"] = validname
             dr["vla-btn-ok.disabled"] = not validname
 
-        return utils.cb_results(dr)
+        return utils.cb_results(dr, prefix=prefix)

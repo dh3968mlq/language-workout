@@ -183,28 +183,33 @@ def cb_collate(args, ltrim=0) -> tuple[dict[str, Any], dict[str, Any]]:
     assert len(plist) == len(args)
     dp = {p["id"][ltrim:] + "." + p["property"]:arg for p, arg in zip(plist, args)}
 
-    # -- dict of results, initialised to no_update
-    outputs = ctx.outputs_list
-    if not outputs:
-        dr = {}                   # Zero outputs
-    elif type(outputs) == dict:   # One Output (?)
-        dr = {outputs["id"][ltrim:] + "." + cb_stripaddress(outputs["property"]):no_update}
-    else:  # ctx.outputs_list is a list
-        dr = {r["id"][ltrim:] + "." + cb_stripaddress(r["property"]):no_update for r in outputs }
+    dr = {}     
     return dp, dr
 # ----------------------------
-def cb_results(dr):
+def cb_results(dr, prefix=""):
     'Create result to return from a callback'
-    # -- dr should retain its initial ordering, and should not have acquired extra items
-    if len(dr) == 0:
-        assert(len(ctx.outputs_list)  == 0)
+
+    # -- Create list of output ID.property references
+    outputs = ctx.outputs_list
+    if not outputs:
+        lref = []                   # Zero outputs
+    elif type(outputs) == dict:   # One Output (?)
+        lref = [outputs["id"] + "." + cb_stripaddress(outputs["property"])]
+    else:  # ctx.outputs_list is a list
+        lref = [r["id"] + "." + cb_stripaddress(r["property"]) for r in outputs]
+
+    # -- Check everything in dr is in lref
+    for k in dr:
+        if prefix+k not in lref:
+            raise KeyError(f"Attempt to set undecalred output: {k}")
+
+    # -- Assemble the output
+    if len(lref) == 0:
         return None
-    elif len(dr) == 1:
-        assert(type(ctx.outputs_list) == dict)
-        return list(dr.values())[0]
+    elif len(lref) == 1:
+        return dr.get(lref[0],no_update)
     else:
-        assert(len(dr) == len(ctx.outputs_list))
-        return list(dr.values())
+        return [dr.get(k[len(prefix):],no_update) for k in lref]
 # ----------------------------------------------------------------------------------
 # Conversion of Japanese kana (Hiragana and Katakana) to romaji (latin) characters
 # Note: all digraphs here are written with a small ya/yu/yo

@@ -113,4 +113,4 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
                     conn.commit()
             dr["vl-modal.opened"] = False            
 
-        return utils.cb_results(dr)
+        return utils.cb_results(dr, prefix=prefix)
