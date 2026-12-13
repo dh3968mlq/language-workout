@@ -6,13 +6,10 @@ CHILD OF:
     main screen (root)
     vocab lists (vl)
 '''
-from typing import Any
-from dash import Input, Output, State, no_update, ctx, clientside_callback
-import pandas as pd
+from dash import Input, Output, State, ctx, clientside_callback
 import utils
 
 def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
-    table = lspec["table"]
     language=lspec["language"]
     colheading = lspec["colheading"]
 
@@ -21,11 +18,9 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
         ("fw-find-text", "value"), ("fw-modal", "opened"),
         ("fw-segmented-lang", "value"), ("fw-segmented-within", "value"),
         ("fw-text-wordcount", "children"), ("fw-store-context","data"), 
-        # -- PARENT outputs - vocab lists
-        ("vl-aggrid-words", "rowData"), 
-        ("vl-modal", "opened"),
-        # -- PARENT outputs - main screen
-        ("root-store-selected-word", "data") 
+        ("fw-store-results-for-root","data"), # -- returning results to main screen
+        ("fw-store-results-for-vl","data"), # -- returning results to vocab lists screen
+        ("vl-modal", "opened"),  # Parent update: ugly to do this from here, but maybe alternatives are uglier
     ]
     inputs = [
         ("root-fw-button-search","n_clicks"), # -- On parent screen, part of the fw functional group
@@ -37,7 +32,6 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
     ]
     states = [
         ("fw-store-context","data"), ("root-store-selected-word", "data"),
-        ("vl-aggrid-words", "rowData")
     ]
 
     callback_outputs = (Output(prefix+elid, elprop, allow_duplicate=True) for (elid, elprop) in outputs)
@@ -50,7 +44,7 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
         trigger = ctx.triggered_id
         fulltrigger = ctx.triggered[0]["prop_id"]
 
-        if fw_opened := (trigger == prefix+"root-fw-button-search"):  # PARENT trigger
+        if fw_opened := (trigger == prefix+"root-fw-button-search"):  # Opened from main screen
             dr["fw-modal.opened"] = True
             dr["fw-store-context.data"] = "base"
             dr["fw-find-text.value"] = dp["root-store-selected-word.data"]["fwd_word"]
@@ -59,36 +53,33 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
 
             dp["fw-find-text.value"] = dr["fw-find-text.value"]  # needed later
 
-        elif fw_opened := (trigger == prefix+"vl-fw-btn-add-word"):  # PARENT trigger
+        elif fw_opened := (trigger == prefix+"vl-fw-btn-add-word"):  # Opened from vocab list screen
             dr["fw-modal.opened"] = True
             dr["fw-store-context.data"] = "vocablists"
-            dr["vl-modal.opened"] = False
+            dr["vl-modal.opened"] = False  # Ugly, but no obvious better alternative
 
         elif fulltrigger in [prefix+"fw-btn-select.n_clicks", prefix+"fw-aggrid-find.cellDoubleClicked"]:
             context = dp["fw-store-context.data"]
             if dp["fw-aggrid-find.selectedRows"]:
                 row = dp['fw-aggrid-find.selectedRows'][0]
                 if context == "base":
-                    with engine.connect() as conn:
-                        sql = f"select * from {table} where fwd_id={row['id']}"
-                        df = pd.read_sql(sql, conn)
-                    dstore = df.to_dict(orient="records")[0]
                     dr["fw-modal.opened"] = False
-                    dr["root-store-selected-word.data"] = dstore
-                elif context == "vocablists":
-                    new_item = {
-                        f"id":row["id"],
-                        colheading:row[colheading], 
-                        "English word":row["English word"]
+                    # -- return data to main screen
+                    dr["fw-store-results-for-root.data"] = {
+                        "fwd_id":row["id"]
                     }
+                elif context == "vocablists":
                     dr["fw-modal.opened"] = False
-                    dr["vl-aggrid-words.rowData"] = dp["vl-aggrid-words.rowData"]
-                    dr["vl-aggrid-words.rowData"].append(new_item)
+                    dr["fw-store-results-for-vl.data"] = {
+                        "row":row
+                    }
                 else:
                     raise ValueError(f"Unknown context: {context}")
 
-        elif trigger == prefix+"fw-btn-cancel":
+        elif trigger == prefix+"fw-btn-cancel" or (trigger == prefix+"fw-modal" and dp["fw-modal.opened"] == False):
             dr["fw-modal.opened"] = False
+            if dp["fw-store-context.data"] == "vocablists":
+                dr["fw-store-results-for-vl.data"] = {}  # Triggers reopening of vocab list screen
 
         # -- populate the table either on window open or user triggers
         if fw_opened or trigger in [prefix+"fw-find-text", prefix+"fw-segmented-within", prefix+"fw-segmented-lang"]:
@@ -104,10 +95,6 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
 
         # -- disable select button if no row selected
         dr["fw-btn-select.disabled"] = (not dp["fw-aggrid-find.selectedRows"])
-
-        # -- may need to re-open parent screen on close
-        if (dr["fw-modal.opened"] == False) and (dp["fw-store-context.data"]) == "vocablists":
-            dr["vl-modal.opened"] = True
 
         return utils.cb_results(dr, prefix=prefix)
 

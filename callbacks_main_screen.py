@@ -1,12 +1,9 @@
 '''
 Callback for layout_main_screen
 PARENT OF:
-    modal-find: 
-        triggered by button-search.n_clicks
+    find word
     vocab lists
-        triggered by root-vl-button-lists.n_clicks   
 '''
-from typing import Any
 from dash import Input, Output, State, no_update, ctx
 import pandas as pd
 import cb_main_processes
@@ -55,11 +52,12 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
         ("root-button-gupload","n_clicks"), 
         ("root-chk-focus","checked"), ("root-chk-incnoncore","checked"), 
         ("root-select-nwords","value"), ("root-select-show-what","value"), 
-        ("root-store-selected-word", "data")   # -- Can be triggered by Output from CHILD - Find Word
+        ("fw-store-results-for-root", "data"),   # -- trigger: data returned from Find Word modal
     ]
     states = [
         ("root-chk-noncore","checked"), ("root-english-text", "value"), ("root-text-notes", "value"),
-        ("root-store-focussed", "data"), ("root-store-words", "data")
+        ("root-store-focussed", "data"), ("root-store-words", "data"),
+        ("root-store-selected-word", "data"),
     ]
 
     callback_outputs = (Output(prefix+elid, elprop, allow_duplicate=True) for (elid, elprop) in outputs)
@@ -99,7 +97,7 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
             dp["root-store-focussed.data"] = dr["root-store-focussed.data"]   # May be needed later
 
         # -- Populate word table if necessary
-        if store_words_updated := (
+        if (
             trigger in [prefix+"root-select-show-what",
                         prefix+"root-chk-incnoncore",
                         prefix+"root-select-nwords",
@@ -120,16 +118,31 @@ def cre_callbacks(app, engine, prefix, lspec, adminuser=False):
             dr["root-chk-focus.label"] = f"Focus ({len(dr['root-store-words.data']['focussed'])})"
             dp["root-store-words.data"] = dr["root-store-words.data"]  # may be needed subsequently
             
-        # -- select new word if necessary
-        if trigger in [prefix+"root-button-get-foreign-word", prefix+"root-store-selected-word"] or \
-                store_words_updated:
+        new_word_selected = False
+        word_id = dp["root-store-selected-word.data"]["fwd_id"] if dp["root-store-selected-word.data"] else -1
+
+        # -- Always accept a word that has been passed back from find word...
+        if trigger == prefix+"fw-store-results-for-root":
+            word_id = dp["fw-store-results-for-root.data"]["fwd_id"]
+            new_word_selected = True
+        # -- ... or select new word if trigger is get word button, or if the current selection is not valid
+        elif (
+                trigger == prefix+"root-button-get-foreign-word" or 
+                (word_id not in 
+                    dp["root-store-words.data"]["focussed"] + dp["root-store-words.data"]["unfocussed"])
+            ):
+            word_id = utils.choose_selected_word(
+                store_words=dp["root-store-words.data"], 
+                current_word_id=word_id,
+                store_focussed=dp["root-store-focussed.data"], 
+                adminuser=adminuser
+            )
+            new_word_selected = True
+
+        # -- Get details for new word
+        if new_word_selected:
             dr["root-store-selected-word.data"] = \
-                cb_main_processes.get_foreign_word(
-                    dp["root-store-selected-word.data"],
-                    dp["root-store-words.data"],
-                    dp["root-store-focussed.data"],
-                    engine, prefix, table, adminuser
-                )
+                cb_main_processes.get_word_details(word_id, engine, table)
             
             # -- UI updates as consequence of picking new word
             d = dr["root-store-selected-word.data"]

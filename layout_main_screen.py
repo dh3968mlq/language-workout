@@ -25,8 +25,6 @@ def layout_main_screen(prefix, lspec, engine, adminuser=False):
         [
             dcc.Store(id=prefix + "root-store-words", storage_type="session", data=[]),
             dcc.Store(id=prefix + "root-store-selected-word", storage_type="session", data=[]),
-            # fw-store-context rightly belongs in find word, but we cannot place it inside a dmc.Modal?
-            dcc.Store(id=prefix + "fw-store-context", storage_type="session", data=[]), 
             dcc.Store(id=prefix + "root-store-focussed", storage_type="local", data=[]),
             dmc.Group(
                 children=[

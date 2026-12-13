@@ -1,40 +1,12 @@
-from dash import no_update, ctx
 from sqlalchemy import text
 import pandas as pd
-import utils
 
-# ------------------------------------------------------------------------------
-# "Get <foreign> word" button, or change to store_selected_word
-def get_foreign_word(
-        store_selected_word, 
-        store_words, 
-        store_focussed,
-        engine, prefix="fr-", table="frenchwords",
-        adminuser=False
+def get_word_details(
+        word_id,
+        engine, 
+        table="frenchwords",
     ):
-    trigger = ctx.triggered_id
 
-    if store_focussed is None:
-        store_focussed = []
-
-    # -- Pick new word if necessary
-    if not store_selected_word:    # No current selected word, we must pick one
-        word_id = utils.choose_selected_word(store_words, store_focussed=store_focussed, adminuser=adminuser)
-
-    # -- Always accept a choice that comes through a change to store-selected-word
-    elif trigger == prefix+"root-store-selected-word":
-        word_id = store_selected_word["fwd_id"]
-
-    # -- Otherwise pick a new word (a) on get foreign word button or (b) current selection not valid
-    elif trigger == prefix+"root-button-get-foreign-word" or \
-                    (store_selected_word["fwd_id"] not in store_words["focussed"] + store_words["unfocussed"]):
-        word_id = utils.choose_selected_word(store_words, store_selected_word["fwd_id"], 
-                                                store_focussed=store_focussed, adminuser=adminuser)
-        
-    else:     # All other cases keep current word
-        word_id = store_selected_word["fwd_id"]
-
-    # -- Get word details (always - in admin mode store_selected_word can be out of sync with the database)
     with engine.connect() as conn:
         sql = f"select * from {table} where fwd_id={word_id}"
         df = pd.read_sql(sql, conn)
